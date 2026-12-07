@@ -1,0 +1,51 @@
+{
+  "outcome": "MI_FCHD: probability of hospitalised MI or fatal CHD",
+  "how_to_use": "from features import engineer; model = joblib.load(file); risk = model.predict_proba(df[columns])[:, 1]; flag = risk >= threshold",
+  "model_A": {
+    "columns": [
+      "CIGPDAY",
+      "AGE",
+      "SEX"
+    ],
+    "threshold": 0.46
+  },
+  "model_C": {
+    "columns": [
+      "CIGPDAY",
+      "AGE",
+      "SEX",
+      "SYSBP",
+      "DIABP",
+      "BPMEDS",
+      "TOTCHOL",
+      "GLUCOSE",
+      "DIABETES",
+      "BMI"
+    ],
+    "threshold": 0.472
+  },
+  "units_and_coding": {
+    "CIGPDAY": "cigarettes per day (0 = non-smoker)",
+    "AGE": "years",
+    "SEX": "1 = male, 2 = female",
+    "SYSBP": "mmHg",
+    "DIABP": "mmHg",
+    "BPMEDS": "0 = no, 1 = yes",
+    "TOTCHOL": "mg/dL",
+    "GLUCOSE": "mg/dL, raw (not logged)",
+    "DIABETES": "0 = no, 1 = yes",
+    "BMI": "kg/m2"
+  },
+  "defaults_for_inputs_without_slider": {
+    "CIGPDAY": 0.0,
+    "AGE": 49.0,
+    "SEX": 2.0,
+    "SYSBP": 128.0,
+    "DIABP": 82.0,
+    "BPMEDS": 0.0,
+    "TOTCHOL": 234.0,
+    "GLUCOSE": 78.0,
+    "DIABETES": 0.0,
+    "BMI": 25.4
+  }
+}
