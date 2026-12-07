@@ -41,7 +41,7 @@ models, info = load_models()
 defaults = info["defaults_for_inputs_without_slider"]
 
 st.title("Predicting MI or fatal CHD: Framingham Heart Study")
-st.caption("Educational prototype for a course project. Not a clinical tool.")
+st.caption("Exploring cardiovascular risk factors through data analysis and machine learning-based risk estimation.")
 
 tab_explore, tab_risk, tab_about = st.tabs(["Explore the cohort", "Risk estimator", "About"])
 
