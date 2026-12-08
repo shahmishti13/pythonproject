@@ -1,117 +1,4 @@
-"""Framingham MI / fatal CHD app: cohort explorer + risk estimator."""
-import json
-
-import joblib
-import numpy as np
-import pandas as pd
-import plotly.express as px
-import streamlit as st
-
-from features import engineer  # must be importable so joblib can load the pipelines
-
-st.set_page_config(page_title="Framingham MI risk", layout="wide")
-
-URL = ("https://raw.githubusercontent.com/LUCE-Blockchain/Databases-for-teaching/"
-       "refs/heads/main/Framingham%20Dataset.csv")
-FEATURES_C = ["CIGPDAY", "AGE", "SEX", "SYSBP", "DIABP", "BPMEDS",
-              "TOTCHOL", "GLUCOSE", "DIABETES", "BMI"]
-
-
-@st.cache_data
-def load_cohort():
-    """Same cohort as the notebook: Period 1, PREVCHD == 0, complete for feature set C."""
-    raw = pd.read_csv(URL)
-    d = raw[(raw["PERIOD"] == 1) & (raw["PREVCHD"] == 0)].copy()
-    d = d.dropna(subset=FEATURES_C + ["MI_FCHD"]).reset_index(drop=True)
-    d["Sex"] = d["SEX"].map({1: "Men", 2: "Women"})
-    d["Outcome"] = d["MI_FCHD"].map({0: "No MI/fatal CHD", 1: "MI/fatal CHD"})
-    return d
-
-
-@st.cache_resource
-def load_models():
-    with open("model_info.json") as f:
-        info = json.load(f)
-    models = {"A": joblib.load("model_A.joblib"), "C": joblib.load("model_C.joblib")}
-    return models, info
-
-
-cohort = load_cohort()
-models, info = load_models()
-defaults = info["defaults_for_inputs_without_slider"]
-
-st.title("Predicting MI or fatal CHD: Framingham Heart Study")
-st.caption("Exploring cardiovascular risk factors through data analysis and machine learning-based risk estimation.")
-
-tab_explore, tab_risk, tab_about = st.tabs(["Explore the cohort", "Risk estimator", "About"])
-
-# ---------------------------------------------------------------- explorer
-with tab_explore:
-    c1, c2 = st.columns(2)
-    marker = c1.selectbox("Marker", ["AGE", "SYSBP", "DIABP", "TOTCHOL", "GLUCOSE", "BMI", "CIGPDAY"],
-                          index=1)
-    sex = c2.radio("Sex", ["Both", "Men", "Women"], horizontal=True)
-    data = cohort if sex == "Both" else cohort[cohort["Sex"] == sex]
-
-    m1, m2, m3 = st.columns(3)
-    m1.metric("Participants", f"{len(data):,}")
-    m2.metric("Events", f"{int(data['MI_FCHD'].sum()):,}")
-    m3.metric("Event rate", f"{100 * data['MI_FCHD'].mean():.1f}%")
-
-    left, right = st.columns(2)
-    fig1 = px.histogram(data, x=marker, color="Outcome", barmode="overlay",
-                        histnorm="probability density", opacity=0.6, nbins=40,
-                        title=f"{marker} by outcome")
-    left.plotly_chart(fig1, width="stretch")
-
-    q = pd.qcut(data[marker], 4, duplicates="drop")
-    rate = (data.groupby(q, observed=True)["MI_FCHD"].agg(["mean", "count"]).reset_index())
-    rate[marker] = rate[marker].astype(str)
-    rate["Event rate (%)"] = (100 * rate["mean"]).round(1)
-    fig2 = px.bar(rate, x=marker, y="Event rate (%)", hover_data=["count"],
-                  title=f"Event rate by {marker} quartile")
-    right.plotly_chart(fig2, width="stretch")
-
-# ---------------------------------------------------------------- risk
-with tab_risk:
-    st.write("Enter baseline values. Each model returns the estimated probability of "
-             "hospitalised MI or fatal CHD within the 24-year follow-up.")
-    a, b, c = st.columns(3)
-    with a:
-        age = st.slider("Age (years)", 32, 81, int(defaults["AGE"]))
-        sex_in = st.radio("Sex", ["Male", "Female"], horizontal=True)
-        cig = st.slider("Cigarettes per day", 0, 90, int(defaults["CIGPDAY"]))
-        bmi = st.slider("BMI (kg/m²)", 14.4, 56.8, float(defaults["BMI"]))
-    with b:
-        sysbp = st.slider("Systolic BP (mmHg)", 83, 295, int(defaults["SYSBP"]))
-        diabp = st.slider("Diastolic BP (mmHg)", 30, 150, int(defaults["DIABP"]))
-        bpmeds = st.radio("Antihypertensive medication", ["No", "Yes"], horizontal=True)
-    with c:
-        chol = st.slider("Total cholesterol (mg/dL)", 107, 696, int(defaults["TOTCHOL"]))
-        gluc = st.slider("Glucose (mg/dL)", 39, 478, int(defaults["GLUCOSE"]))
-        diab = st.radio("Diabetes", ["No", "Yes"], horizontal=True)
-
-    if diabp >= sysbp:
-        st.warning("Diastolic pressure should be lower than systolic pressure.")
-
-    row = pd.DataFrame([{
-        "CIGPDAY": cig, "AGE": age, "SEX": 1 if sex_in == "Male" else 2,
-        "SYSBP": sysbp, "DIABP": diabp, "BPMEDS": int(bpmeds == "Yes"),
-        "TOTCHOL": chol, "GLUCOSE": gluc, "DIABETES": int(diab == "Yes"), "BMI": bmi}])
-
-    r1, r2 = st.columns(2)
-    for col, key, label in [(r1, "A", "Model A: smoking, age, sex"),
-                            (r2, "C", "Model C: + blood pressure, cholesterol, glucose, BMI")]:
-        cols = info[f"model_{key}"]["columns"]
-        thr = info[f"model_{key}"]["threshold"]
-        risk = float(models[key].predict_proba(row[cols])[0, 1])
-        with col:
-            st.subheader(label)
-            st.metric("Estimated risk", f"{100 * risk:.1f}%")
-            st.write(f"Decision threshold {thr:.2f}: "
-                     + ("**flagged as higher risk**" if risk >= thr else "**not flagged**"))
-    st.caption("Models were trained with class weighting, so the percentages are relative risk "
-               "scores rather than calibrated absolute probabilities.")"""Framingham MI / fatal CHD app: cohort explorer, risk estimator, results and about page."""
+"""Framingham MI / fatal CHD app: cohort explorer, risk estimator, results and about page."""
 import json
 import math
 
@@ -125,14 +12,42 @@ import streamlit as st
 from features import engineer  # must be importable so joblib can load the pipelines
 
 # ------------------------------------------------------------------ EDIT THESE
-COURSE = "[course name and code]"
-GITHUB_URL = "https://github.com/[your-username]/framingham-app"
-TEAM = [("Natalie", "data foundation and sex analysis"),
-        ("Cas", "modelling"),
-        ("Mishti", "outliers, descriptive analysis and this app")]
+COURSE = "MAI3002"
+GITHUB_URL = "https://github.com/shahmishti13/framingham-app"
+TEAM = ["Natalie Ali Adnan Jundi", "Cas van Stiphout", "Mishti Shah"]
 # --------------------------------------------------------------------------
 
 st.set_page_config(page_title="Framingham MI risk", layout="wide")
+
+TEAL, SLATE, ORANGE = "#0F766E", "#94A3B8", "#C2410C"
+OUTCOME_COLORS = {"No MI/fatal CHD": SLATE, "MI/fatal CHD": ORANGE}
+
+st.markdown("""
+<style>
+.block-container {padding-top: 1.5rem; max-width: 1200px;}
+#MainMenu, footer {visibility: hidden;}
+.hero {background: linear-gradient(120deg, #0F766E 0%, #115E59 100%); color: white;
+       padding: 1.6rem 2rem; border-radius: 16px; margin-bottom: 1.2rem;}
+.hero h1 {color: white; font-size: 2rem; margin: 0 0 0.3rem 0; padding: 0;}
+.hero p {color: #CCFBF1; margin: 0; font-size: 1rem;}
+[data-testid="stMetric"] {background: #F1F5F9; border: 1px solid #E2E8F0; border-radius: 12px;
+                          padding: 0.9rem 1.1rem;}
+.stTabs [data-baseweb="tab-list"] {gap: 0.5rem;}
+.stTabs [data-baseweb="tab-highlight"] {background-color: #0F766E;}
+.stTabs [aria-selected="true"] {color: #0F766E;}
+[data-baseweb="slider"] [role="slider"] {background-color: #0F766E;}
+a {color: #0F766E;}
+.stTabs [data-baseweb="tab"] {font-weight: 600; padding: 0.6rem 1.1rem;}
+.risk-card {background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 14px;
+            padding: 1.2rem 1.5rem; margin-bottom: 0.8rem;}
+.risk-label {font-weight: 600; color: #334155; margin-bottom: 0.4rem;}
+.risk-value {font-size: 2.8rem; font-weight: 700; color: #0F172A; line-height: 1.1;}
+.risk-sub {color: #64748B; font-size: 0.85rem; margin-bottom: 0.6rem;}
+.risk-flag {font-weight: 700; font-size: 1rem;}
+.site-footer {text-align: center; color: #64748B; font-size: 0.8rem; margin-top: 2rem;
+              padding-top: 1rem; border-top: 1px solid #E2E8F0;}
+</style>
+""", unsafe_allow_html=True)
 
 URL = ("https://raw.githubusercontent.com/LUCE-Blockchain/Databases-for-teaching/"
        "refs/heads/main/Framingham%20Dataset.csv")
@@ -197,8 +112,9 @@ results = load_results()
 defaults = info["defaults_for_inputs_without_slider"]
 prevalence = results["train_prevalence"] if results else float(cohort["MI_FCHD"].mean())
 
-st.title("Predicting MI or fatal CHD: Framingham Heart Study")
-st.caption("Educational prototype for a course project. Not a clinical tool.")
+st.markdown("<div class='hero'><h1>Predicting MI or fatal CHD</h1>"
+            "<p>Framingham Heart Study: how much do clinical markers add beyond smoking? "
+            "Educational prototype, not a clinical tool.</p></div>", unsafe_allow_html=True)
 
 tab_explore, tab_risk, tab_results, tab_about = st.tabs(
     ["Explore the cohort", "Risk estimator", "Results", "About"])
@@ -218,7 +134,8 @@ with tab_explore:
 
     left, right = st.columns(2)
     fig1 = px.histogram(data, x=marker, color="Outcome", barmode="overlay",
-                        histnorm="probability density", opacity=0.6, nbins=40,
+                        histnorm="probability density", opacity=0.65, nbins=40,
+                        color_discrete_map=OUTCOME_COLORS, template="plotly_white",
                         title=f"{marker} by outcome")
     left.plotly_chart(fig1, width="stretch")
 
@@ -227,6 +144,7 @@ with tab_explore:
     rate[marker] = rate[marker].astype(str)
     rate["Event rate (%)"] = (100 * rate["mean"]).round(1)
     fig2 = px.bar(rate, x=marker, y="Event rate (%)", hover_data=["count"],
+                  color_discrete_sequence=[TEAL], template="plotly_white",
                   title=f"Event rate by {marker} quartile")
     right.plotly_chart(fig2, width="stretch")
 
@@ -275,11 +193,17 @@ with tab_risk:
         cols = info[f"model_{key}"]["columns"]
         thr = info[f"model_{key}"]["threshold"]
         score = float(models[key].predict_proba(row[cols])[0, 1])
+        flagged = score >= thr
+        colour = "#B45309" if flagged else TEAL
         with col:
-            st.subheader(label)
-            st.metric("Estimated 24-year risk", f"{100 * to_probability(score, prevalence):.1f}%")
-            st.write("Screening flag: "
-                     + ("**flagged as higher risk**" if score >= thr else "**not flagged**"))
+            st.markdown(
+                f"<div class='risk-card' style='border-left: 6px solid {colour};'>"
+                f"<div class='risk-label'>{label}</div>"
+                f"<div class='risk-value'>{100 * to_probability(score, prevalence):.1f}%</div>"
+                f"<div class='risk-sub'>Estimated 24-year risk</div>"
+                f"<div class='risk-flag' style='color: {colour};'>"
+                f"{'Flagged as higher risk' if flagged else 'Not flagged'}</div></div>",
+                unsafe_allow_html=True)
     st.caption("The flag uses a cut-off chosen on the training data to catch about 75% of "
                "events, at the cost of many false alarms. It is a statistical classification, "
                "not clinical advice.")
@@ -311,15 +235,15 @@ with tab_results:
         st.table(table.set_index("Group"))
 
         fig = go.Figure()
-        for key, name in [("A", "Model A"), ("C", "Model C")]:
+        for key, name, colour in [("A", "Model A", SLATE), ("C", "Model C", TEAL)]:
             est = [results[g][key]["est"] for g in groups]
-            fig.add_bar(name=name, x=groups, y=est, error_y=dict(
+            fig.add_bar(name=name, x=groups, y=est, marker_color=colour, error_y=dict(
                 type="data", symmetric=False,
                 array=[results[g][key]["hi"] - results[g][key]["est"] for g in groups],
                 arrayminus=[results[g][key]["est"] - results[g][key]["lo"] for g in groups]))
         fig.add_hline(y=0.5, line_dash="dash", annotation_text="chance (0.5)")
         fig.update_layout(title="Test-set ROC-AUC with 95% bootstrap CI", yaxis_title="ROC-AUC",
-                          yaxis_range=[0, 1], barmode="group")
+                          yaxis_range=[0, 1], barmode="group", template="plotly_white")
         st.plotly_chart(fig, width="stretch")
 
         excl = [g for g in ["Men", "Women"] if results[g]["gain"]["lo"] > 0]
@@ -365,26 +289,13 @@ with tab_about:
 
     st.markdown("#### Team and course")
     st.write(f"Built for {COURSE}.")
-    for name, role in TEAM:
-        st.write(f"- **{name}**: {role}")
+    for name in TEAM:
+        st.write(f"- {name}")
     st.markdown(f"Code: [{GITHUB_URL}]({GITHUB_URL})")
 
     st.markdown("#### Disclaimer")
     st.warning(DISCLAIMER)
 
-
-# ---------------------------------------------------------------- about
-with tab_about:
-    st.markdown(f"""
-**Research question.** How much do blood pressure, cholesterol, glucose and BMI improve the
-prediction of MI or fatal CHD beyond cigarettes per day, and does this differ by sex?
-
-**Cohort.** Framingham baseline exam (Period 1), no prevalent CHD, complete for all model C
-variables (N = {len(cohort):,}; event rate {100 * cohort['MI_FCHD'].mean():.1f}%).
-
-**Models.** Tuned logistic regression pipelines (feature engineering, scaling, classifier);
-thresholds chosen on out-of-fold training predictions.
-
-**Limitations.** One baseline exam, binary 24-year outcome, total cholesterol only,
-1950s cohort. Test ROC-AUC was about 0.68 (model A) and 0.74 (model C).
-""")
+st.markdown("<div class='site-footer'>Educational demonstration for " + COURSE
+            + " &middot; " + " &middot; ".join(TEAM)
+            + " &middot; Not medical advice</div>", unsafe_allow_html=True)
