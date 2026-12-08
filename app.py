@@ -12,14 +12,49 @@ import streamlit as st
 from features import engineer  # must be importable so joblib can load the pipelines
 
 # ------------------------------------------------------------------ EDIT THESE
-COURSE = "[course name and code]"
-GITHUB_URL = "https://github.com/[your-username]/framingham-app"
-TEAM = [("Natalie", "data foundation and sex analysis"),
-        ("Cas", "modelling"),
-        ("Mishti", "outliers, descriptive analysis and this app")]
+COURSE = "MAI3002"
+GITHUB_URL = "https://github.com/shahmishti13/framingham-app"
+TEAM = ["Natalie Ali Adnan Jundi", "Cas van Stiphout", "Mishti Shah"]
 # --------------------------------------------------------------------------
 
-st.set_page_config(page_title="Framingham MI risk", layout="wide")
+st.set_page_config(page_title="Framingham MI risk", page_icon="🫀", layout="wide")
+
+ROSE, SLATE, GREEN = "#BE123C", "#94A3B8", "#15803D"
+OUTCOME_COLORS = {"No MI/fatal CHD": SLATE, "MI/fatal CHD": ROSE}
+
+st.markdown("""
+<style>
+.block-container {padding-top: 1.5rem; max-width: 1200px;}
+#MainMenu, footer {visibility: hidden;}
+.hero {background-color: #9F1239;
+       background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='460' height='80' viewBox='0 0 460 80'%3E%3Cpolyline fill='none' stroke='white' stroke-opacity='0.35' stroke-width='3' stroke-linejoin='round' points='0,40 150,40 165,40 177,12 191,68 204,24 216,40 460,40'/%3E%3C/svg%3E"),
+                         linear-gradient(120deg, #9F1239 0%, #E11D48 100%);
+       background-repeat: no-repeat; background-position: right center, center;
+       padding: 1.8rem 2rem; border-radius: 18px; margin-bottom: 1.2rem;
+       box-shadow: 0 6px 18px rgba(159, 18, 57, 0.25);}
+.hero h1 {color: #FFFFFF; font-size: 2.1rem; margin: 0 0 0.3rem 0; padding: 0;}
+.hero p {color: #FFE4E6; margin: 0; font-size: 1rem;}
+[data-testid="stMetric"] {background: #FFFFFF; border: 1px solid #FECDD3; border-radius: 14px;
+                          padding: 0.9rem 1.1rem; box-shadow: 0 2px 8px rgba(190, 18, 60, 0.08);}
+[data-testid="stMetric"] * {color: #0F172A !important;}
+[data-testid="stMetricLabel"] * {color: #9F1239 !important; font-weight: 600;}
+.stTabs [data-baseweb="tab-list"] {gap: 0.5rem;}
+.stTabs [data-baseweb="tab"] {font-weight: 600; padding: 0.6rem 1.1rem;}
+.stTabs [data-baseweb="tab-highlight"] {background-color: #BE123C;}
+.stTabs [aria-selected="true"] {color: #BE123C;}
+[data-baseweb="slider"] [role="slider"] {background-color: #BE123C;}
+a {color: #BE123C;}
+.risk-card {background: #FFFFFF; border: 1px solid #FECDD3; border-radius: 16px;
+            padding: 1.2rem 1.5rem; margin-bottom: 0.8rem;
+            box-shadow: 0 2px 10px rgba(190, 18, 60, 0.08);}
+.risk-label {font-weight: 600; color: #9F1239; margin-bottom: 0.4rem;}
+.risk-value {font-size: 2.8rem; font-weight: 700; color: #0F172A; line-height: 1.1;}
+.risk-sub {color: #64748B; font-size: 0.85rem; margin-bottom: 0.6rem;}
+.risk-flag {font-weight: 700; font-size: 1rem;}
+.site-footer {text-align: center; color: #94A3B8; font-size: 0.8rem; margin-top: 2rem;
+              padding-top: 1rem; border-top: 1px solid #FECDD3;}
+</style>
+""", unsafe_allow_html=True)
 
 URL = ("https://raw.githubusercontent.com/LUCE-Blockchain/Databases-for-teaching/"
        "refs/heads/main/Framingham%20Dataset.csv")
@@ -84,8 +119,9 @@ results = load_results()
 defaults = info["defaults_for_inputs_without_slider"]
 prevalence = results["train_prevalence"] if results else float(cohort["MI_FCHD"].mean())
 
-st.title("Predicting MI or fatal CHD: Framingham Heart Study")
-st.caption("Educational prototype for a course project. Not a clinical tool.")
+st.markdown("<div class='hero'><h1>🫀 Predicting MI or fatal CHD</h1>"
+            "<p>Framingham Heart Study: how much do clinical markers add beyond smoking? "
+            "Educational prototype, not a clinical tool.</p></div>", unsafe_allow_html=True)
 
 tab_explore, tab_risk, tab_results, tab_about = st.tabs(
     ["Explore the cohort", "Risk estimator", "Results", "About"])
@@ -105,7 +141,8 @@ with tab_explore:
 
     left, right = st.columns(2)
     fig1 = px.histogram(data, x=marker, color="Outcome", barmode="overlay",
-                        histnorm="probability density", opacity=0.6, nbins=40,
+                        histnorm="probability density", opacity=0.65, nbins=40,
+                        color_discrete_map=OUTCOME_COLORS, template="plotly_white",
                         title=f"{marker} by outcome")
     left.plotly_chart(fig1, width="stretch")
 
@@ -114,6 +151,7 @@ with tab_explore:
     rate[marker] = rate[marker].astype(str)
     rate["Event rate (%)"] = (100 * rate["mean"]).round(1)
     fig2 = px.bar(rate, x=marker, y="Event rate (%)", hover_data=["count"],
+                  color_discrete_sequence=[ROSE], template="plotly_white",
                   title=f"Event rate by {marker} quartile")
     right.plotly_chart(fig2, width="stretch")
 
@@ -162,11 +200,17 @@ with tab_risk:
         cols = info[f"model_{key}"]["columns"]
         thr = info[f"model_{key}"]["threshold"]
         score = float(models[key].predict_proba(row[cols])[0, 1])
+        flagged = score >= thr
+        colour = ROSE if flagged else GREEN
         with col:
-            st.subheader(label)
-            st.metric("Estimated 24-year risk", f"{100 * to_probability(score, prevalence):.1f}%")
-            st.write("Screening flag: "
-                     + ("**flagged as higher risk**" if score >= thr else "**not flagged**"))
+            st.markdown(
+                f"<div class='risk-card' style='border-left: 6px solid {colour};'>"
+                f"<div class='risk-label'>{label}</div>"
+                f"<div class='risk-value'>{100 * to_probability(score, prevalence):.1f}%</div>"
+                f"<div class='risk-sub'>Estimated 24-year risk</div>"
+                f"<div class='risk-flag' style='color: {colour};'>"
+                f"{'Flagged as higher risk' if flagged else 'Not flagged'}</div></div>",
+                unsafe_allow_html=True)
     st.caption("The flag uses a cut-off chosen on the training data to catch about 75% of "
                "events, at the cost of many false alarms. It is a statistical classification, "
                "not clinical advice.")
@@ -198,15 +242,15 @@ with tab_results:
         st.table(table.set_index("Group"))
 
         fig = go.Figure()
-        for key, name in [("A", "Model A"), ("C", "Model C")]:
+        for key, name, colour in [("A", "Model A", SLATE), ("C", "Model C", ROSE)]:
             est = [results[g][key]["est"] for g in groups]
-            fig.add_bar(name=name, x=groups, y=est, error_y=dict(
+            fig.add_bar(name=name, x=groups, y=est, marker_color=colour, error_y=dict(
                 type="data", symmetric=False,
                 array=[results[g][key]["hi"] - results[g][key]["est"] for g in groups],
                 arrayminus=[results[g][key]["est"] - results[g][key]["lo"] for g in groups]))
         fig.add_hline(y=0.5, line_dash="dash", annotation_text="chance (0.5)")
         fig.update_layout(title="Test-set ROC-AUC with 95% bootstrap CI", yaxis_title="ROC-AUC",
-                          yaxis_range=[0, 1], barmode="group")
+                          yaxis_range=[0, 1], barmode="group", template="plotly_white")
         st.plotly_chart(fig, width="stretch")
 
         excl = [g for g in ["Men", "Women"] if results[g]["gain"]["lo"] > 0]
@@ -252,9 +296,13 @@ with tab_about:
 
     st.markdown("#### Team and course")
     st.write(f"Built for {COURSE}.")
-    for name, role in TEAM:
-        st.write(f"- **{name}**: {role}")
+    for name in TEAM:
+        st.write(f"- {name}")
     st.markdown(f"Code: [{GITHUB_URL}]({GITHUB_URL})")
 
     st.markdown("#### Disclaimer")
     st.warning(DISCLAIMER)
+
+st.markdown("<div class='site-footer'>Educational demonstration for " + COURSE
+            + " &middot; " + " &middot; ".join(TEAM)
+            + " &middot; Not medical advice &middot; Made with &hearts;</div>", unsafe_allow_html=True)
