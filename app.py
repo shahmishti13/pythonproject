@@ -277,8 +277,7 @@ with tab_results:
 # ---------------------------------------------------------------- about
 with tab_about:
     st.markdown("#### Research question")
-    st.write("How much do blood pressure, cholesterol, glucose and BMI improve the prediction "
-             "of MI or fatal CHD beyond cigarettes per day, and does this differ by sex?")
+    st.write("What is the incremental predictive value of multidimensional clinical markers (blood pressure, lipid profiles, glycemic status, and BMI) over daily cigarette consumption (CIGPDAY) for predicting MI_FCHD, and does this differ by sex?")
 
     st.markdown("#### Cohort")
     st.write(f"Framingham baseline exam (Period 1), no prevalent CHD, complete for all model C "
