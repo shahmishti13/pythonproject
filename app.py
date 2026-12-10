@@ -11,11 +11,11 @@ import streamlit as st
 
 from features import engineer  # must be importable so joblib can load the pipelines
 
-# ------------------------------------------------------------------ EDIT THESE
+
 COURSE = "MAI3002"
 GITHUB_URL = "https://github.com/shahmishti13/framingham-app"
 TEAM = ["Natalie Ali Adnan Jundi", "Cas van Stiphout", "Mishti Shah"]
-# --------------------------------------------------------------------------
+
 
 st.set_page_config(page_title="Framingham MI risk", page_icon="🫀", layout="wide")
 
