@@ -261,8 +261,9 @@ with tab_results:
                        if len(excl) == 2 else
                        "The 95% interval for the gain includes zero in both groups. ")
                     + "Intervals are wide because the test set holds few events, especially "
-                      "in women, and overlapping intervals are not a formal test of a sex "
-                      "difference. The interaction test is reported in the project notebook.")
+                      "in women, and overlapping intervals are not a formal test of a sex"
+                      "difference. A bootstrap test of the difference in gain (women minus men: "
+                      "0.055, 95% CI -0.075 to 0.172) found no clear evidence of a sex difference.")
 
     st.subheader("Limitations")
     st.markdown(f"""
