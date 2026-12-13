@@ -241,12 +241,10 @@ with tab_results:
             "Gain C minus A": [fmt(results[g]["gain"]) for g in groups]})
        
         st.table(table.set_index("Group"))
-        st.caption(
-            f"Held-out test set only (n = {o['n']}; {o['events']} events). "
-            f"Cross-validated estimates, which use all {int(cohort['MI_FCHD'].sum())} events, "
-            "are in the project report (Sex-Stratified Results)."
-        )
-       
+       st.caption(
+           f"Held-out test set only (n = {o['n']}; {o['events']} events). "
+           f"Cross-validated estimates, which use all {int(cohort['MI_FCHD'].sum())} events, "
+           "are reported in the notebook.")
 
         fig = go.Figure()
         for key, name, colour in [("A", "Model A", SLATE), ("C", "Model C", ROSE)]:
