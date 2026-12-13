@@ -238,7 +238,7 @@ with tab_results:
             "Test n (events)": [f"{results[g]['n']} ({results[g]['events']})" for g in groups],
             "AUC model A": [fmt(results[g]["A"]) for g in groups],
             "AUC model C": [fmt(results[g]["C"]) for g in groups],
-            "Gain C minus A": [fmt(results[g]["gain"]) for g in groups]})
+            "Gain C-A": [fmt(results[g]["gain"]) for g in groups]})
        
         st.table(table.set_index("Group"))
         st.caption(
